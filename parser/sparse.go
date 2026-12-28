@@ -48,6 +48,10 @@ func (self *SparseExtent) VirtualOffset() int64 {
 }
 
 func (self *SparseExtent) ReadAt(buf []byte, offset int64) (int, error) {
+	if offset < 0 || offset >= self.total_size {
+		return 0, io.EOF
+	}
+
 	start, available_length, err := self.getGrainForOffset(offset)
 	if err != nil {
 		return 0, nil
@@ -73,7 +77,10 @@ func (self *SparseExtent) getGrainForOffset(offset int64) (
 
 	grain_entry_number := (offset % self.grain_table_coverage) / self.grain_size
 	grain_table_entry := ParseUint32(self.reader,
-		int64(grain_directory_entry*SECTOR_SIZE)+4*grain_entry_number)
+		int64(grain_directory_entry)*SECTOR_SIZE+4*grain_entry_number)
+	if grain_table_entry == 0 {
+		return 0, 0, io.EOF
+	}
 
 	grain_start := int64(grain_table_entry) * SECTOR_SIZE
 	offset_within_grain := offset % self.grain_size
