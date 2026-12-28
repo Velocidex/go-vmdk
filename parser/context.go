@@ -68,7 +68,7 @@ func (self *VMDKContext) getExtentForOffset(offset int64) (
 	if virtual_offset > offset ||
 
 		// extent ends before offset
-		virtual_offset+extent_size < offset {
+		virtual_offset+extent_size <= offset {
 		return nil, io.EOF
 	}
 
@@ -109,15 +109,16 @@ func (self *VMDKContext) ReadAt(buf []byte, offset int64) (int, error) {
 	available_length := self.total_size - offset
 	if int64(len(buf)) > available_length {
 		buf = buf[:available_length]
+		buf_len = available_length
 	}
 
 	// Now add partial reads for each extent
 	for i < buf_len {
 		extent, err := self.getExtentForOffset(offset + i)
 		if err != nil {
-			// Missing extent - zero pad it
-			for i := 0; i < len(buf); i++ {
-				buf[i] = 0
+			// Missing extent - zero pad remaining bytes without clobbering earlier reads
+			for j := int(i); j < len(buf); j++ {
+				buf[j] = 0
 			}
 			return len(buf), nil
 		}
