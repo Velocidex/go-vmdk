@@ -158,7 +158,16 @@ func GetVMDKContext(
 		profile: profile,
 		reader:  reader,
 	}
+	committed := false
+	defer func() {
+		if !committed {
+			res.Close()
+		}
+	}()
 
+	if size < 0 {
+		return nil, errors.New("descriptor size must not be negative")
+	}
 	if size > 64*1024 {
 		size = 64 * 1024
 	}
@@ -204,6 +213,9 @@ func GetVMDKContext(
 				case "SPARSE":
 					extent, err := GetSparseExtent(reader)
 					if err != nil {
+						if closer != nil {
+							closer()
+						}
 						return nil, fmt.Errorf("while opening %v: %w", extent_filename, err)
 					}
 
@@ -226,12 +238,18 @@ func GetVMDKContext(
 					)
 
 					if err != nil {
+						if closer != nil {
+							closer()
+						}
 						return nil, fmt.Errorf("while opening %v: %w", extent_filename, err)
 					}
 
 					res.total_size += extent.TotalSize()
 					res.extents = append(res.extents, extent)
 				default:
+					if closer != nil {
+						closer()
+					}
 					return nil, errors.New("Unsupported extent type " + extent_type)
 				}
 
@@ -242,6 +260,7 @@ func GetVMDKContext(
 	}
 
 	res.normalizeExtents()
+	committed = true
 	return res, nil
 }
 
