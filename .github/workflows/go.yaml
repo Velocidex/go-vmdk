@@ -26,6 +26,7 @@ jobs:
     - name: Test
       run: |
         make
+        make windows
         go test -v ./...
 
     - name: StoreBinaries
